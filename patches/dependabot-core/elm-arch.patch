@@ -1,36 +1,36 @@
 diff --git a/elm/Dockerfile b/elm/Dockerfile
-index ea1c5fa..b4cf91c 100644
+index ea1c5fa..9c32117 100644
 --- a/elm/Dockerfile
 +++ b/elm/Dockerfile
-@@ -2,15 +2,23 @@
+@@ -1,16 +1,24 @@
+ # syntax=docker.io/docker/dockerfile:1.20
++FROM docker.io/library/ubuntu:24.04 AS qemu
++RUN apt-get update && apt-get install -y --no-install-recommends qemu-user-static
++
  FROM ghcr.io/dependabot/dependabot-updater-core
  ARG TARGETARCH
  # Install Elm
 -# This is currently amd64 only, see:
 -# - https://github.com/elm/compiler/issues/2007
 -# - https://github.com/elm/compiler/issues/2232
-+# Elm publishes arm64 Linux binaries from 0.19.2. Those reject the empty source-directories list that
-+# Dependabot writes to the temporary elm.json it plans installs with, so the wrapper names a directory.
++# Elm 0.19.0 exists for amd64 only. Later versions have arm64 releases, but they refuse an elm.json without
++# elm/core or elm/json, and Dependabot plans an update by taking the package out. So 0.19.0 runs emulated.
  ENV PATH="$PATH:/node_modules/.bin"
 -RUN [ "$TARGETARCH" != "amd64" ] \
 -  || (curl -sSLfO "https://github.com/elm/compiler/releases/download/0.19.0/binaries-for-linux.tar.gz" \
--  && tar xzf binaries-for-linux.tar.gz \
++COPY --from=qemu /usr/bin/qemu-x86_64-static /usr/local/bin/
++COPY --from=qemu /usr/share/doc/qemu-user-static/copyright /usr/share/doc/qemu-user-static/copyright
++RUN curl -sSLfO "https://github.com/elm/compiler/releases/download/0.19.0/binaries-for-linux.tar.gz" \
++  && echo "7a82bbf34955960d9806417f300e7b2f8d426933c09863797fe83b67063e0139  binaries-for-linux.tar.gz" | sha256sum -c \
+   && tar xzf binaries-for-linux.tar.gz \
 -  && mv elm /usr/local/bin/elm19 \
 -  && rm -f binaries-for-linux.tar.gz)
-+ARG ELM_VERSION=0.19.3
-+RUN curl -sSLf "https://github.com/elm/compiler/releases/download/${ELM_VERSION}/elm-${ELM_VERSION}-linux-arm.gz" -o /tmp/elm.gz \
-+  && echo "4d22c4d10f89e482d3554b7af4f6527f8a05e4d82648a07b23f1f211495b5d24  /tmp/elm.gz" | sha256sum -c \
-+  && gunzip -c /tmp/elm.gz > /usr/local/bin/elm \
-+  && rm /tmp/elm.gz
-+COPY <<'EOF' /usr/local/bin/elm19
-+#!/bin/sh
-+set -e
-+if [ -f elm.json ]; then
-+  sed -i 's/"source-directories":\[\]/"source-directories":["."]/' elm.json
-+fi
-+exec /usr/local/bin/elm "$@"
-+EOF
-+RUN chmod 755 /usr/local/bin/elm /usr/local/bin/elm19 && elm19 --version
++  && mkdir -p /opt/elm19 \
++  && mv elm /opt/elm19/elm \
++  && rm -f binaries-for-linux.tar.gz \
++  && printf '#!/bin/sh\nexec qemu-x86_64-static /opt/elm19/elm "$@"\n' > /usr/local/bin/elm19 \
++  && chmod 755 /usr/local/bin/elm19 \
++  && elm19 --version
  
  USER dependabot
  
