@@ -1,0 +1,21 @@
+{
+  "cli": {
+    "version": "v1.99.0",
+    "sha256": {
+      "linux-amd64": "9136f0f9307ff292e0e14fdd66d0b89f4d384df6566ac2d5008e2132d07e139d",
+      "linux-arm64": "2dbaad22791b57061d6de9f7de978d0afa68fdbd972197c3db2ebb864b87650f"
+    }
+  },
+  "core": {
+    "version": "v0.409.0",
+    "commit": "92e3ee853f42c4ebc9cc41f631bcf97e456a7daf",
+    "imageCommit": "92e3ee853f42c4ebc9cc41f631bcf97e456a7daf"
+  },
+  "proxy": {
+    "version": "v2.0.20261209165351",
+    "commit": "e4f3a32cbca2fefba56a608b08b08b4380317ca3"
+  },
+  "smokeTests": {
+    "commit": "046b5d7efbbdd1c21547b5af408fbc81ed1be5ce"
+  }
+}
