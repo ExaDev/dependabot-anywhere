@@ -1,0 +1,163 @@
+name: Update
+
+# Called by other repositories; README.md shows how.
+on:
+  workflow_call:
+    inputs:
+      app-id:
+        description: ID of the GitHub App that opens the pull requests
+        type: string
+        required: true
+      runs-on:
+        description: Runner for the update job, as a label or a JSON array of labels
+        type: string
+        default: ubuntu-latest
+      environment:
+        description: Environment that holds the App's private key
+        type: string
+        default: ""
+      branch-prefix:
+        description: First part of every branch name. Two callers in one repository need different prefixes
+        type: string
+        default: dependabot-anywhere
+      security-updates:
+        description: Whether to fix the repository's open Dependabot alerts
+        type: boolean
+        default: true
+      follow-schedule:
+        description: Whether version updates wait for the day dependabot.yml gives them. By default they do in a scheduled run and not otherwise
+        type: string
+        default: ""
+      job-timeout:
+        description: Longest time one Dependabot job may take, as a Go duration
+        type: string
+        default: 45m
+    secrets:
+      DEPENDABOT_ANYWHERE_PRIVATE_KEY:
+        description: Private key of the GitHub App. Leave it out when the environment holds it
+        required: false
+      registry-secrets:
+        description: JSON object of the secrets that the registries in dependabot.yml name
+        required: false
+
+permissions: {}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      vulnerability-alerts: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      entries: ${{ steps.plan.outputs.entries }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          production: "true"
+      - name: Plan the updates
+        id: plan
+        run: node src/steps/plan.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH_PREFIX: ${{ inputs.branch-prefix }}
+          SECURITY_UPDATES: ${{ inputs.security-updates }}
+          FOLLOW_SCHEDULE: ${{ inputs.follow-schedule || github.event_name == 'schedule' }}
+
+  # Runs third-party package code, so it gets no write access and none of the App's credentials.
+  update:
+    name: Update ${{ matrix.entry }}
+    needs: plan
+    if: needs.plan.outputs.entries != '[]'
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON(needs.plan.outputs.entries) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          production: "true"
+      - name: Install the Dependabot CLI
+        id: cli
+        run: |
+          cli=$(tools/install-cli.sh "$RUNNER_TEMP/dependabot")
+          echo "path=$cli" >> "$GITHUB_OUTPUT"
+      - name: Run Dependabot
+        run: node src/steps/update.ts
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          ENTRY: ${{ matrix.entry }}
+          EVENTS_DIRECTORY: ${{ runner.temp }}/events
+          DEPENDABOT_CLI: ${{ steps.cli.outputs.path }}
+          JOB_TIMEOUT: ${{ inputs.job-timeout }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # The attestation check asks GitHub's API who built an image.
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY_SECRETS: ${{ secrets.registry-secrets }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: events-${{ matrix.entry }}
+          path: ${{ runner.temp }}/events
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [plan, update]
+    # A failed update must not hold back the others, so this waits for them all but does not need them all.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.entries != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: dependabot-anywhere-publish-${{ github.repository }}-${{ inputs.branch-prefix }}
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          production: "true"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: events-*
+          path: ${{ runner.temp }}/events
+      - name: Get a token for this repository only
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ inputs.app-id }}
+          private-key: ${{ secrets.DEPENDABOT_ANYWHERE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: ${{ contains(needs.plan.outputs.entries, '"github-actions-') && 'write' || '' }}
+      - name: Publish the updates
+        run: node src/steps/publish.ts
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          EVENTS_DIRECTORY: ${{ runner.temp }}/events
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
