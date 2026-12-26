@@ -1,0 +1,1 @@
+# x64 files an arm64 updater image may hold because nothing in it runs them. One File.fnmatch pattern per line, each with its reason above it.
