@@ -1,16 +1,16 @@
 /**
  * Runs a real update with a freshly built updater image and checks that it proposes a pull request.
  *
- * Usage: node tools/smoke.ts --ecosystem <name> --updater-image <image> --proxy-image <image> --cli <path>
+ * Usage: node tools/smoke.ts --ecosystem <name> --updater-image <image> --proxy-image <image> --cli <path> --smoke-tests <directory>
  */
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { parse } from "yaml";
 import { z } from "zod";
 import { runDependabot, type CliInput } from "../src/dependabot-cli.ts";
 import { ecosystemByName, ecosystemNames } from "../src/ecosystems.ts";
-import { readUpstream } from "../src/upstream.ts";
 import { suitesSchema } from "./smoke-suites.ts";
 
 const root = new URL("../", import.meta.url);
@@ -27,6 +27,7 @@ const { values } = parseArgs({
     "updater-image": { type: "string" },
     "proxy-image": { type: "string" },
     cli: { type: "string" },
+    "smoke-tests": { type: "string" },
   },
 });
 const args = z
@@ -35,6 +36,7 @@ const args = z
     "updater-image": z.string(),
     "proxy-image": z.string(),
     cli: z.string(),
+    "smoke-tests": z.string(),
   })
   .parse(values);
 
@@ -59,10 +61,8 @@ function errorTypes(events: { type: string; data: unknown }[]): string[] {
 
 async function loadSuite(): Promise<Suite> {
   if ("upstream" in suite) {
-    const url = `https://raw.githubusercontent.com/dependabot/smoke-tests/${readUpstream().smokeTests.commit}/tests/${suite.upstream}`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-    const { input, output } = upstreamSuiteSchema.parse(parse(await response.text()));
+    const file = join(args["smoke-tests"], "tests", suite.upstream);
+    const { input, output } = upstreamSuiteSchema.parse(parse(await readFile(file, "utf8")));
     const errors = errorTypes(output.map(({ type, expect }) => ({ type, data: expect.data })));
     return { job: input.job, flags: [], errors };
   }
