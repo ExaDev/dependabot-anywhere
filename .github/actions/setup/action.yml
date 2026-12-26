@@ -1,0 +1,22 @@
+name: Set up
+description: Installs Node.js, pnpm and this repository's dependencies, without running their install scripts
+inputs:
+  directory:
+    description: Where this repository is checked out
+    default: .
+  production:
+    description: Leave out development dependencies
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: ${{ inputs.directory }}/package.json
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: pnpm install --frozen-lockfile --ignore-scripts ${{ inputs.production == 'true' && '--prod' || '' }}

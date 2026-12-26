@@ -1,0 +1,44 @@
+{
+  "name": "dependabot-anywhere",
+  "version": "0.0.0-managed-by-semantic-release",
+  "private": true,
+  "type": "module",
+  "description": "Runs Dependabot updates as pull requests from any GitHub Actions runner, x64 or ARM",
+  "license": "MIT",
+  "repository": "github:ExaDev/dependabot-anywhere",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+  },
+  "dependencies": {
+    "croner": "^11.2.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "conventional-changelog-conventionalcommits": "^10.4.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "husky": "^9.1.7",
+    "jiti": "^2.7.0",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
+    "semantic-release": "^26.0.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@12.24.0"
+}
