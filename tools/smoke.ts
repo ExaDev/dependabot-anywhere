@@ -15,7 +15,11 @@ import { suitesSchema } from "./smoke-suites.ts";
 
 const root = new URL("../", import.meta.url);
 
-const upstreamSuiteSchema = z.object({ input: z.object({ job: z.looseObject({}) }) });
+const errorSchema = z.object({ "error-type": z.string() });
+const upstreamSuiteSchema = z.object({
+  input: z.object({ job: z.looseObject({}) }),
+  output: z.array(z.object({ type: z.string(), expect: z.object({ data: z.unknown() }) })),
+});
 
 const { values } = parseArgs({
   options: {
@@ -39,12 +43,28 @@ const suites = suitesSchema.parse(
 );
 const suite = suites[args.ecosystem];
 
-async function loadSuite(): Promise<{ job: CliInput["job"]; flags: string[] }> {
+interface Suite {
+  job: CliInput["job"];
+  flags: string[];
+  /** The errors upstream recorded for this update, sorted. Some of its test projects hold a dependency that cannot be updated. */
+  errors: string[];
+}
+
+function errorTypes(events: { type: string; data: unknown }[]): string[] {
+  return events
+    .filter((event) => event.type.startsWith("record_update_job_") && event.type.endsWith("error"))
+    .map((event) => errorSchema.parse(event.data)["error-type"])
+    .sort();
+}
+
+async function loadSuite(): Promise<Suite> {
   if ("upstream" in suite) {
     const url = `https://raw.githubusercontent.com/dependabot/smoke-tests/${readUpstream().smokeTests.commit}/tests/${suite.upstream}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-    return { job: upstreamSuiteSchema.parse(parse(await response.text())).input.job, flags: [] };
+    const { input, output } = upstreamSuiteSchema.parse(parse(await response.text()));
+    const errors = errorTypes(output.map(({ type, expect }) => ({ type, data: expect.data })));
+    return { job: input.job, flags: [], errors };
   }
   return {
     job: {
@@ -53,10 +73,11 @@ async function loadSuite(): Promise<{ job: CliInput["job"]; flags: string[] }> {
       source: { provider: "github", repo: "ExaDev/dependabot-anywhere", directory: "/" },
     },
     flags: ["--local", fileURLToPath(new URL(`smoke/fixtures/${suite.fixture}`, root))],
+    errors: [],
   };
 }
 
-const { job, flags } = await loadSuite();
+const { job, flags, errors: expectedErrors } = await loadSuite();
 const result = await runDependabot({
   cli: args.cli,
   input: {
@@ -85,7 +106,14 @@ const result = await runDependabot({
 
 const counts = Map.groupBy(result.events, (event) => event.type);
 for (const [type, events] of counts) console.log(`${type}: ${events.length}`);
-if (result.exitCode !== 0) throw new Error(`The updater exited with ${String(result.exitCode)}`);
+const errors = errorTypes(result.events);
+if (JSON.stringify(errors) !== JSON.stringify(expectedErrors)) {
+  throw new Error(`Expected the errors [${expectedErrors.join()}] and got [${errors.join()}]`);
+}
+// The updater exits with a failure when it has reported an error.
+if (result.exitCode !== 0 && errors.length === 0) {
+  throw new Error(`The updater exited with ${String(result.exitCode)}`);
+}
 const pullRequests = counts.get("create_pull_request") ?? [];
 if (pullRequests.length === 0) throw new Error("The updater proposed no pull request");
 for (const { data } of pullRequests) {
