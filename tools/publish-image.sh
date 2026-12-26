@@ -6,7 +6,15 @@ set -euo pipefail
 
 repository=$1
 
-docker push --all-tags "$repository"
+# The registry sometimes loses a layer while it is being pushed. Pushing again sends only what is missing.
+for attempt in 1 2 3; do
+  if docker push --all-tags "$repository"; then
+    break
+  elif ((attempt == 3)); then
+    exit 1
+  fi
+  sleep 15
+done
 
 digests=$(docker image inspect --format '{{json .RepoDigests}}' "$repository:latest" |
   jq -r --arg prefix "$repository@" '.[] | select(startswith($prefix)) | ltrimstr($prefix)')
