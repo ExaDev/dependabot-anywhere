@@ -38,31 +38,3 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-
-  release:
-    name: Release
-    needs: check
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: release
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: pnpm exec semantic-release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      # semantic-release releases nothing when main has moved on, and leaves that to the run for the newer commit.
-      - name: Move the major version tag if this commit was released
-        run: |
-          if [[ -n $(git tag --points-at HEAD --list 'v*.*.*') ]]; then
-            tools/move-major-tag.sh
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
