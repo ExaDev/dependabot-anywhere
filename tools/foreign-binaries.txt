@@ -1,1 +1,4 @@
 # x64 files an arm64 updater image may hold because nothing in it runs them. One File.fnmatch pattern per line, each with its reason above it.
+
+# Fixtures for upstream's own tests, which the images carry but no update opens.
+/home/dependabot/**/spec/fixtures/**/*
