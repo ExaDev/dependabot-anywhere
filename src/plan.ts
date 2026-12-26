@@ -249,7 +249,7 @@ function registriesFor(
 /** The longest value Linux accepts for one environment variable, which is how a step receives the plan. */
 const maxEncodedLength = 128 * 1024 - "PLAN=".length - 1;
 
-/** Encodes a plan as a job output. An output, unlike an artifact, cannot be downloaded by the public, and a plan lists unfixed vulnerabilities. */
+/** Encodes a plan as one line, to pass between jobs as an output. Unlike an artifact, no other job can replace it. */
 export function encodePlan(plan: Plan): string {
   const encoded = gzipSync(JSON.stringify(plan)).toString("base64");
   if (encoded.length > maxEncodedLength) {

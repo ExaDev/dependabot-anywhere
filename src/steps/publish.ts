@@ -21,7 +21,7 @@ const forge = new GitHubForge(
 const { log, warnings, errors } = await publish(
   plan,
   async (entry, job) => {
-    const file = join(directory, `events-${entry.id}`, `${job.id}.jsonl`);
+    const file = join(directory, `events_${plan.prefix}_${entry.id}`, `${job.id}.jsonl`);
     if (!existsSync(file)) throw new Error("its update did not finish");
     return parseEventLines(await readFile(file, "utf8"));
   },
