@@ -1,0 +1,93 @@
+/**
+ * Runs a real update with a freshly built updater image and checks that it proposes a pull request.
+ *
+ * Usage: node tools/smoke.ts --ecosystem <name> --updater-image <image> --proxy-image <image> --cli <path>
+ */
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { parse } from "yaml";
+import { z } from "zod";
+import { runDependabot, type CliInput } from "../src/dependabot-cli.ts";
+import { ecosystemByName, ecosystemNames } from "../src/ecosystems.ts";
+import { readUpstream } from "../src/upstream.ts";
+import { suitesSchema } from "./smoke-suites.ts";
+
+const root = new URL("../", import.meta.url);
+
+const upstreamSuiteSchema = z.object({ input: z.object({ job: z.looseObject({}) }) });
+
+const { values } = parseArgs({
+  options: {
+    ecosystem: { type: "string" },
+    "updater-image": { type: "string" },
+    "proxy-image": { type: "string" },
+    cli: { type: "string" },
+  },
+});
+const args = z
+  .object({
+    ecosystem: z.enum(ecosystemNames),
+    "updater-image": z.string(),
+    "proxy-image": z.string(),
+    cli: z.string(),
+  })
+  .parse(values);
+
+const suites = suitesSchema.parse(
+  JSON.parse(await readFile(new URL("smoke/suites.json", root), "utf8")),
+);
+const suite = suites[args.ecosystem];
+
+async function loadSuite(): Promise<{ job: CliInput["job"]; flags: string[] }> {
+  if ("upstream" in suite) {
+    const url = `https://raw.githubusercontent.com/dependabot/smoke-tests/${readUpstream().smokeTests.commit}/tests/${suite.upstream}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    return { job: upstreamSuiteSchema.parse(parse(await response.text())).input.job, flags: [] };
+  }
+  return {
+    job: {
+      "package-manager": ecosystemByName(args.ecosystem).packageManager,
+      "allowed-updates": [{ "update-type": "all" }],
+      source: { provider: "github", repo: "ExaDev/dependabot-anywhere", directory: "/" },
+    },
+    flags: ["--local", fileURLToPath(new URL(`smoke/fixtures/${suite.fixture}`, root))],
+  };
+}
+
+const { job, flags } = await loadSuite();
+const result = await runDependabot({
+  cli: args.cli,
+  input: {
+    job,
+    credentials: [
+      {
+        type: "git_source",
+        host: "github.com",
+        username: "x-access-token",
+        password: "$LOCAL_GITHUB_ACCESS_TOKEN",
+      },
+    ],
+  },
+  flags: [
+    ...flags,
+    "--updater-image",
+    args["updater-image"],
+    "--proxy-image",
+    args["proxy-image"],
+    // These images were built by this job and are not published or attested yet.
+    "--skip-image-verification",
+    "--pull=false",
+  ],
+  env: process.env,
+});
+
+const counts = Map.groupBy(result.events, (event) => event.type);
+for (const [type, events] of counts) console.log(`${type}: ${events.length}`);
+if (result.exitCode !== 0) throw new Error(`The updater exited with ${String(result.exitCode)}`);
+const pullRequests = counts.get("create_pull_request") ?? [];
+if (pullRequests.length === 0) throw new Error("The updater proposed no pull request");
+for (const { data } of pullRequests) {
+  console.log(z.object({ "pr-title": z.string() }).parse(data)["pr-title"]);
+}

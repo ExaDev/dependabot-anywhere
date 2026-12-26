@@ -1,0 +1,36 @@
+diff --git a/elm/Dockerfile b/elm/Dockerfile
+index ea1c5fa..b4cf91c 100644
+--- a/elm/Dockerfile
++++ b/elm/Dockerfile
+@@ -2,15 +2,23 @@
+ FROM ghcr.io/dependabot/dependabot-updater-core
+ ARG TARGETARCH
+ # Install Elm
+-# This is currently amd64 only, see:
+-# - https://github.com/elm/compiler/issues/2007
+-# - https://github.com/elm/compiler/issues/2232
++# Elm publishes arm64 Linux binaries from 0.19.2. Those reject the empty source-directories list that
++# Dependabot writes to the temporary elm.json it plans installs with, so the wrapper names a directory.
+ ENV PATH="$PATH:/node_modules/.bin"
+-RUN [ "$TARGETARCH" != "amd64" ] \
+-  || (curl -sSLfO "https://github.com/elm/compiler/releases/download/0.19.0/binaries-for-linux.tar.gz" \
+-  && tar xzf binaries-for-linux.tar.gz \
+-  && mv elm /usr/local/bin/elm19 \
+-  && rm -f binaries-for-linux.tar.gz)
++ARG ELM_VERSION=0.19.3
++RUN curl -sSLf "https://github.com/elm/compiler/releases/download/${ELM_VERSION}/elm-${ELM_VERSION}-linux-arm.gz" -o /tmp/elm.gz \
++  && echo "4d22c4d10f89e482d3554b7af4f6527f8a05e4d82648a07b23f1f211495b5d24  /tmp/elm.gz" | sha256sum -c \
++  && gunzip -c /tmp/elm.gz > /usr/local/bin/elm \
++  && rm /tmp/elm.gz
++COPY <<'EOF' /usr/local/bin/elm19
++#!/bin/sh
++set -e
++if [ -f elm.json ]; then
++  sed -i 's/"source-directories":\[\]/"source-directories":["."]/' elm.json
++fi
++exec /usr/local/bin/elm "$@"
++EOF
++RUN chmod 755 /usr/local/bin/elm /usr/local/bin/elm19 && elm19 --version
+ 
+ USER dependabot
+ 

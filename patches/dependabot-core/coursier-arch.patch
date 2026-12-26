@@ -1,0 +1,24 @@
+diff --git a/sbt/Dockerfile b/sbt/Dockerfile
+index 9b2ec17..3734db1 100644
+--- a/sbt/Dockerfile
++++ b/sbt/Dockerfile
+@@ -11,14 +11,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
+ 
+ COPY --chmod=755 updater/bin/java-truststore-entrypoint.sh /usr/local/bin/java-truststore-entrypoint.sh
+ 
+-# Install Coursier native binary (v2.1.24)
++# Install the Coursier JVM launcher (v2.1.24)
+ # Coursier is SBT's built-in dependency resolver and understands Maven repos,
+ # Scala cross-versioning (%%), and SBT plugin repositories.
+-# Note: Coursier only publishes native Linux binaries for x86_64, which matches
+-# the dependabot-updater-core base image platform.
++# Note: Coursier only publishes native Linux binaries for x86_64, so arm64 uses the
++# launcher from the same release, which runs on the JDK installed above.
+ ARG COURSIER_VERSION=v2.1.24
+-RUN curl -fsSL "https://github.com/coursier/coursier/releases/download/${COURSIER_VERSION}/cs-x86_64-pc-linux.gz" \
+-      | gunzip > /usr/local/bin/cs && \
++RUN curl -fsSL "https://github.com/coursier/coursier/releases/download/${COURSIER_VERSION}/coursier" -o /usr/local/bin/cs && \
++    echo "7aa975f12469726d6bb87852107afe0b8d6f3c82b12a49ef43cc6647c4e057ca  /usr/local/bin/cs" | sha256sum -c && \
+     chmod +x /usr/local/bin/cs
+ 
+ ENV DEPENDABOT_NATIVE_HELPERS_PATH="/opt"
