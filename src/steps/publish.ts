@@ -6,7 +6,7 @@ import { annotate, env, summarise } from "../actions.ts";
 import { parseEventLines } from "../events.ts";
 import { GitHubForge } from "../forge.ts";
 import { GitHub } from "../github.ts";
-import { decodePlan } from "../plan.ts";
+import { decodePlan, eventsFile } from "../plan.ts";
 import { publish } from "../publish.ts";
 
 const plan = decodePlan(env("PLAN"));
@@ -21,7 +21,7 @@ const forge = new GitHubForge(
 const { log, warnings, errors } = await publish(
   plan,
   async (entry, job) => {
-    const file = join(directory, `events_${plan.prefix}_${entry.id}`, `${job.id}.jsonl`);
+    const file = join(directory, eventsFile(entry, job));
     if (!existsSync(file)) throw new Error("its update did not finish");
     return parseEventLines(await readFile(file, "utf8"));
   },

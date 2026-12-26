@@ -146,6 +146,8 @@ jobs:
         with:
           pattern: events_${{ inputs.branch-prefix }}_*
           path: ${{ runner.temp }}/events
+          # Without this, the files land in a directory for each artifact, except when there is only one artifact.
+          merge-multiple: true
       - name: Get a token for this repository only
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0

@@ -6,7 +6,7 @@ import { registryCredentials } from "../credentials.ts";
 import { runDependabot } from "../dependabot-cli.ts";
 import { onlyExpectedReports, publishedEvents } from "../events.ts";
 import { imageFlags, imageTools } from "../images.ts";
-import { decodePlan } from "../plan.ts";
+import { decodePlan, eventsFile } from "../plan.ts";
 import { readUpstream } from "../upstream.ts";
 
 const id = env("ENTRY");
@@ -52,7 +52,7 @@ for (const job of entry.jobs) {
   console.log("::endgroup::");
   const events = result.events.filter((event) => publishedEvents.has(event.type));
   await writeFile(
-    join(directory, `${job.id}.jsonl`),
+    join(directory, eventsFile(entry, job)),
     events.map((event) => `${JSON.stringify(event)}\n`).join(""),
   );
   if (result.exitCode !== 0 && !onlyExpectedReports(result.events)) {
