@@ -261,3 +261,8 @@ export function encodePlan(plan: Plan): string {
 export function decodePlan(encoded: string): Plan {
   return planSchema.parse(JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8")));
 }
+
+/** The file that carries one job's events to the publish job. Its name is unique in the plan, so every entry's files can share a directory. */
+export function eventsFile(entry: PlanEntry, job: PlannedJob): string {
+  return `${entry.id}_${job.id}.jsonl`;
+}

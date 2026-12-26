@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { vulnerableDependencies, type Alert } from "../src/alerts.ts";
 import { parseConfig } from "../src/config.ts";
 import type { Marker } from "../src/marker.ts";
-import { buildPlan, decodePlan, encodePlan, type PlanInput } from "../src/plan.ts";
+import { buildPlan, decodePlan, encodePlan, eventsFile, type PlanInput } from "../src/plan.ts";
 
 const alert = (overrides: {
   ecosystem?: string;
@@ -200,4 +200,17 @@ describe("refreshes", () => {
 it("survives the trip between jobs", () => {
   const { plan: original } = plan(npm());
   expect(decodePlan(encodePlan(original))).toEqual(JSON.parse(JSON.stringify(original)));
+});
+
+it("gives every job in a plan its own events file", () => {
+  const vulnerable = vulnerableDependencies([
+    alert({}),
+    alert({ name: "minimist" }),
+    alert({ name: "qs", manifest: "other/package-lock.json" }),
+    alert({ ecosystem: "pip", name: "jinja2", manifest: "requirements.txt" }),
+  ]);
+  const { entries } = plan(npm(), { vulnerable }).plan;
+  const files = entries.flatMap((entry) => entry.jobs.map((job) => eventsFile(entry, job)));
+  expect(files.length).toBeGreaterThan(entries.length);
+  expect(new Set(files).size).toBe(files.length);
 });
