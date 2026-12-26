@@ -111,10 +111,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Publish
+      - name: Push the image
         id: publish
         if: env.PUBLISH == 'true'
-        run: tools/publish-image.sh "$REGISTRY/$IMAGE"
+        run: tools/publish-image.sh candidate "$REGISTRY/$IMAGE"
         env:
           IMAGE: ${{ matrix.image }}
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -130,6 +130,12 @@ jobs:
           IMAGE: ${{ matrix.image }}
           REFERENCE: ${{ env.PUBLISH == 'true' && format('@{0}', steps.publish.outputs.digest) || ':latest' }}
           GH_TOKEN: ${{ github.token }}
+      - name: Publish the attested image
+        if: env.PUBLISH == 'true'
+        run: tools/publish-image.sh release "$REGISTRY/$IMAGE" "$DIGEST"
+        env:
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
 
   updater:
     name: updater-${{ matrix.ecosystem }}
@@ -187,10 +193,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Publish
+      - name: Push the image
         id: publish
         if: env.PUBLISH == 'true'
-        run: tools/publish-image.sh "$IMAGE"
+        run: tools/publish-image.sh candidate "$IMAGE"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: env.PUBLISH == 'true'
         with:
@@ -203,6 +209,11 @@ jobs:
         env:
           DIGEST: ${{ steps.publish.outputs.digest }}
           GH_TOKEN: ${{ github.token }}
+      - name: Publish the attested image
+        if: env.PUBLISH == 'true'
+        run: tools/publish-image.sh release "$IMAGE" "$DIGEST"
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
 
   images:
     name: All images
