@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Pushes every local tag of an image and sets the step output "digest" to the pushed manifest's digest.
+# Docker has to be logged in to the registry already.
 # Usage: publish-image.sh <repository>
 set -euo pipefail
 
 repository=$1
 
-docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
-trap 'docker logout ghcr.io' EXIT
 docker push --all-tags "$repository"
 
 digests=$(docker image inspect --format '{{json .RepoDigests}}' "$repository:latest" |
