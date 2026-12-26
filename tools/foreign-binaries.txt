@@ -2,3 +2,12 @@
 
 # Fixtures for upstream's own tests, which the images carry but no update opens.
 /home/dependabot/**/spec/fixtures/**/*
+
+# Go ships its standard library's sources for every platform, with the test data and objects that go with them.
+/opt/go/src/**/*
+
+# PHPStan, a development tool of the composer helper, bundles an extension for each platform.
+/opt/composer/*/vendor/phpstan/phpstan/turbo-ext/linux-*-x86_64/*.so
+
+# The Elm that upstream's updater needs exists for x64 only. It runs under the emulator installed beside it.
+/opt/elm19/elm
