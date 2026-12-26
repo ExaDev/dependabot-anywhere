@@ -121,7 +121,6 @@ const { plan, notices } = buildPlan({
 
 for (const notice of notices) annotate("notice", notice);
 for (const entry of plan.entries) {
-  // Security jobs are counted, not listed: this log is public and the alerts are not.
   const kinds = Map.groupBy(entry.jobs, (job) => job.kind);
   const counts = [...kinds].map(([kind, jobs]) => `${jobs.length} ${kind}`).join(", ");
   console.log(`${entry.id} on ${entry.targetBranch}: ${counts}`);
