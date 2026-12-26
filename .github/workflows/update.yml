@@ -4,8 +4,8 @@ name: Update
 on:
   workflow_call:
     inputs:
-      app-id:
-        description: ID of the GitHub App that opens the pull requests
+      client-id:
+        description: Client ID of the GitHub App that opens the pull requests
         type: string
         required: true
       runs-on:
@@ -34,7 +34,7 @@ on:
         default: 45m
     secrets:
       DEPENDABOT_ANYWHERE_PRIVATE_KEY:
-        description: Private key of the GitHub App. Leave it out when the environment holds it
+        description: Private key of the GitHub App. A key held in the environment is used instead of the one passed here
         required: false
       registry-secrets:
         description: JSON object of the secrets that the registries in dependabot.yml name
@@ -149,7 +149,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ inputs.app-id }}
+          client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.DEPENDABOT_ANYWHERE_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
