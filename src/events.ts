@@ -16,3 +16,74 @@ export function parseEventLines(text: string): EventLine[] {
     .filter((line) => line.trim() !== "")
     .map((line) => eventLineSchema.parse(JSON.parse(line)));
 }
+
+const nullable = <T extends z.ZodType>(schema: T) =>
+  schema.nullish().transform((value) => value ?? undefined);
+
+const requirementSchema = z.object({
+  requirement: nullable(z.string()),
+  source: nullable(z.looseObject({ ref: nullable(z.string()), digest: nullable(z.string()) })),
+});
+
+const dependencySchema = z.object({
+  name: z.string().min(1),
+  version: nullable(z.string()),
+  "previous-version": nullable(z.string()),
+  requirements: nullable(z.array(requirementSchema)),
+  "previous-requirements": nullable(z.array(requirementSchema)),
+  directory: nullable(z.string()),
+  removed: nullable(z.boolean()),
+});
+
+const fileSchema = z.object({
+  name: z.string().min(1),
+  directory: z.string(),
+  content: nullable(z.string()),
+  content_encoding: nullable(z.string()),
+  deleted: nullable(z.boolean()),
+  operation: nullable(z.string()),
+  type: nullable(z.string()),
+  mode: nullable(z.string()),
+  symlink_target: nullable(z.string()),
+});
+
+const change = {
+  "base-commit-sha": z.string(),
+  "updated-dependency-files": z.array(fileSchema).min(1),
+  "pr-title": z.string().min(1),
+  "pr-body": nullable(z.string()),
+  "commit-message": z.string().min(1),
+};
+
+export const createSchema = z.object({
+  ...change,
+  dependencies: z.array(dependencySchema).min(1),
+  "dependency-group": nullable(z.looseObject({ name: z.string().min(1) })),
+});
+
+export const updateSchema = z.object({
+  ...change,
+  "dependency-names": z.array(z.string()).min(1),
+});
+
+export const closeSchema = z.object({
+  "dependency-names": z.array(z.string()),
+  reason: z.string(),
+});
+
+export const errorSchema = z.object({
+  "error-type": z.string(),
+  "error-details": z.unknown(),
+});
+
+export type UpdatedDependency = z.infer<typeof dependencySchema>;
+export type UpdatedFile = z.infer<typeof fileSchema>;
+
+/** The events the publish job acts on or reports. The rest are not passed to it. */
+export const publishedEvents = new Set([
+  "create_pull_request",
+  "update_pull_request",
+  "close_pull_request",
+  "record_update_job_error",
+  "record_update_job_unknown_error",
+]);
