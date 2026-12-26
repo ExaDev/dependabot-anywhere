@@ -3,6 +3,7 @@ import {
   closeSchema,
   createSchema,
   errorSchema,
+  reportLevel,
   updateSchema,
   type EventLine,
   type UpdatedDependency,
@@ -34,7 +35,7 @@ export type Action =
   | { kind: "create"; change: Change; dependencies: UpdatedDependency[]; group: string | undefined }
   | { kind: "update"; change: Change; pullRequest: number }
   | { kind: "close"; pullRequest: number; reason: CloseReason }
-  | { kind: "error"; message: string };
+  | { kind: "report"; level: "notice" | "warning" | "error"; message: string };
 
 /** The reasons upstream's updater gives, as the sentence left on the pull request. */
 const closeReasons = {
@@ -93,7 +94,8 @@ export function validateEvent(event: EventLine, entry: PlanEntry, job: PlannedJo
     case "record_update_job_unknown_error": {
       const data = errorSchema.parse(event.data);
       return {
-        kind: "error",
+        kind: "report",
+        level: reportLevel(data["error-type"]),
         message: `${show(data["error-type"])} ${show(JSON.stringify(data["error-details"] ?? null))}`,
       };
     }

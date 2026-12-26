@@ -18,7 +18,7 @@ const forge = new GitHubForge(
   `${env("APP_SLUG")}[bot]`,
 );
 
-const { log, errors } = await publish(
+const { log, warnings, errors } = await publish(
   plan,
   async (entry, job) => {
     const file = join(directory, `events-${entry.id}`, `${job.id}.jsonl`);
@@ -33,5 +33,6 @@ for (const line of log) {
   summarise(`- ${line.replaceAll(/[\r\n]+/g, " ")}`);
 }
 if (log.length === 0) summarise("Everything is up to date.");
+for (const warning of warnings) annotate("warning", warning);
 for (const error of errors) annotate("error", error);
 if (errors.length > 0) process.exitCode = 1;
