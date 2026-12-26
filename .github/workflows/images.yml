@@ -167,8 +167,10 @@ jobs:
       - name: Run a real update
         run: |
           cli=$(tools/install-cli.sh .work/bin)
+          tools/fetch-source.sh smokeTests .work/smoke-tests
           node tools/smoke.ts --ecosystem "$ECOSYSTEM" --cli "$cli" \
-            --updater-image "$IMAGE:latest" --proxy-image "$REGISTRY/proxy:latest"
+            --updater-image "$IMAGE:latest" --proxy-image "$REGISTRY/proxy:latest" \
+            --smoke-tests .work/smoke-tests
         env:
           LOCAL_GITHUB_ACCESS_TOKEN: ${{ github.token }}
       - name: Publish
