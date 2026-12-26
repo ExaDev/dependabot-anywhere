@@ -1,9 +1,9 @@
 {
   "cli": {
-    "version": "v1.98.0",
+    "version": "v1.99.0",
     "sha256": {
-      "linux-amd64": "dacef43030e95537be11097bba9e11a057c41d6fe21231208e995061f7c0aa24",
-      "linux-arm64": "4cdceed36d2afb921665766c2d8e2dc3e8720fa6065bb238b405801fb2b78b34"
+      "linux-amd64": "9136f0f9307ff292e0e14fdd66d0b89f4d384df6566ac2d5008e2132d07e139d",
+      "linux-arm64": "2dbaad22791b57061d6de9f7de978d0afa68fdbd972197c3db2ebb864b87650f"
     }
   },
   "core": {
