@@ -1,0 +1,41 @@
+name: Upstream bump
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: upstream-bump
+
+permissions: {}
+
+jobs:
+  bump:
+    name: Bump
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dependabot-anywhere
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          production: "true"
+      - name: Get a token for this repository only
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: Iv23lidXDl0btrmYJ4U7
+          private-key: ${{ secrets.DEPENDABOT_ANYWHERE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # The App opens it, because GitHub runs no checks on a pull request opened with the job's own token.
+      - name: Open or update the pull request
+        run: node tools/bump-upstream.ts
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
