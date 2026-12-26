@@ -78,44 +78,59 @@ async function loadSuite(): Promise<Suite> {
 }
 
 const { job, flags, errors: expectedErrors } = await loadSuite();
-const result = await runDependabot({
-  cli: args.cli,
-  input: {
-    job,
-    credentials: [
-      {
-        type: "git_source",
-        host: "github.com",
-        username: "x-access-token",
-        password: "$LOCAL_GITHUB_ACCESS_TOKEN",
-      },
+async function attemptUpdate(): Promise<void> {
+  const result = await runDependabot({
+    cli: args.cli,
+    input: {
+      job,
+      credentials: [
+        {
+          type: "git_source",
+          host: "github.com",
+          username: "x-access-token",
+          password: "$LOCAL_GITHUB_ACCESS_TOKEN",
+        },
+      ],
+    },
+    flags: [
+      ...flags,
+      "--updater-image",
+      args["updater-image"],
+      "--proxy-image",
+      args["proxy-image"],
+      // These images were built by this job and are not published or attested yet.
+      "--skip-image-verification",
+      "--pull=false",
     ],
-  },
-  flags: [
-    ...flags,
-    "--updater-image",
-    args["updater-image"],
-    "--proxy-image",
-    args["proxy-image"],
-    // These images were built by this job and are not published or attested yet.
-    "--skip-image-verification",
-    "--pull=false",
-  ],
-  env: process.env,
-});
+    env: process.env,
+  });
 
-const counts = Map.groupBy(result.events, (event) => event.type);
-for (const [type, events] of counts) console.log(`${type}: ${events.length}`);
-const errors = errorTypes(result.events);
-if (JSON.stringify(errors) !== JSON.stringify(expectedErrors)) {
-  throw new Error(`Expected the errors [${expectedErrors.join()}] and got [${errors.join()}]`);
+  const counts = Map.groupBy(result.events, (event) => event.type);
+  for (const [type, events] of counts) console.log(`${type}: ${events.length}`);
+  const errors = errorTypes(result.events);
+  if (JSON.stringify(errors) !== JSON.stringify(expectedErrors)) {
+    throw new Error(`Expected the errors [${expectedErrors.join()}] and got [${errors.join()}]`);
+  }
+  // The updater exits with a failure when it has reported an error.
+  if (result.exitCode !== 0 && errors.length === 0) {
+    throw new Error(`The updater exited with ${String(result.exitCode)}`);
+  }
+  const pullRequests = counts.get("create_pull_request") ?? [];
+  if (pullRequests.length === 0) throw new Error("The updater proposed no pull request");
+  for (const { data } of pullRequests) {
+    console.log(z.object({ "pr-title": z.string() }).parse(data)["pr-title"]);
+  }
 }
-// The updater exits with a failure when it has reported an error.
-if (result.exitCode !== 0 && errors.length === 0) {
-  throw new Error(`The updater exited with ${String(result.exitCode)}`);
-}
-const pullRequests = counts.get("create_pull_request") ?? [];
-if (pullRequests.length === 0) throw new Error("The updater proposed no pull request");
-for (const { data } of pullRequests) {
-  console.log(z.object({ "pr-title": z.string() }).parse(data)["pr-title"]);
+
+// The update downloads from live registries, and some of upstream's tools now and then drop a connection of their own.
+// An image that does not work fails every attempt.
+const attempts = 3;
+for (let attempt = 1; ; attempt += 1) {
+  try {
+    await attemptUpdate();
+    break;
+  } catch (error) {
+    if (attempt === attempts) throw error;
+    console.log(`::warning::Attempt ${attempt} of ${attempts}: ${String(error)}`);
+  }
 }
