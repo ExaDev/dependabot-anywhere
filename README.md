@@ -121,6 +121,8 @@ You need Node.js 26 and pnpm. `pnpm check` runs the type checker, the linter, th
 
 A daily workflow opens a pull request when Dependabot releases a new version. Its checks build every image from that version, and fail if a patch no longer applies or if Dependabot has added an ecosystem.
 
+Each change to `main` is released automatically, but only once every image that it needs is published. Until then `v1` stays on the version before.
+
 [dependabot-anywhere-fixture](https://github.com/ExaDev/dependabot-anywhere-fixture) runs the whole workflow on both architectures against dependencies that are outdated on purpose.
 
 ## Licence
