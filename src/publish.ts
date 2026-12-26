@@ -35,6 +35,8 @@ const ecosystemLabels: Partial<Record<string, string>> = {
 export interface Outcome {
   /** What was done, one line each. */
   log: string[];
+  /** What no update can fix. */
+  warnings: string[];
   /** What went wrong. Any entry fails the run once everything that can be published has been. */
   errors: string[];
 }
@@ -45,7 +47,7 @@ export async function publish(
   eventsFor: (entry: PlanEntry, job: PlannedJob) => Promise<EventLine[]>,
   forge: Forge,
 ): Promise<Outcome> {
-  const outcome: Outcome = { log: [], errors: [] };
+  const outcome: Outcome = { log: [], warnings: [], errors: [] };
   const publisher = new Publisher(plan, forge, await forge.defaultBranch(), outcome);
   await publisher.load();
   for (const entry of plan.entries) {
@@ -98,11 +100,12 @@ class Publisher {
         if (pr !== undefined) await this.#close(pr, action.reason);
         return;
       }
-      case "error":
-        this.#outcome.errors.push(
-          `${entry.id} job ${job.id}: Dependabot reported ${action.message}`,
-        );
+      case "report": {
+        const message = `${entry.id} job ${job.id}: Dependabot reported ${action.message}`;
+        const { log, warnings, errors } = this.#outcome;
+        ({ notice: log, warning: warnings, error: errors })[action.level].push(message);
         return;
+      }
     }
   }
 

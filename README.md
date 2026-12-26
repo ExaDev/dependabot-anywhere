@@ -93,6 +93,8 @@ On arm64, both images are resolved to a digest, and the run stops unless GitHub'
 
 **On a self-hosted runner, give each `update` job its own throwaway virtual machine, with its network limits set outside that machine.** Dependabot starts containers and changes network rules, so a job can get past limits set on the machine or pod it runs in. GitHub's hosted runners already work this way.
 
+On a public repository, anyone can read the `update` job's log, which names the vulnerable dependencies it is updating.
+
 Do not call the workflow from a `pull_request` or `pull_request_target` trigger.
 
 ## Images

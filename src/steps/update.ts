@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { annotate, env, parseSecrets } from "../actions.ts";
 import { registryCredentials } from "../credentials.ts";
 import { runDependabot } from "../dependabot-cli.ts";
-import { publishedEvents } from "../events.ts";
+import { onlyExpectedReports, publishedEvents } from "../events.ts";
 import { imageFlags, imageTools } from "../images.ts";
 import { decodePlan } from "../plan.ts";
 import { readUpstream } from "../upstream.ts";
@@ -55,7 +55,7 @@ for (const job of entry.jobs) {
     join(directory, `${job.id}.jsonl`),
     events.map((event) => `${JSON.stringify(event)}\n`).join(""),
   );
-  if (result.exitCode !== 0) {
+  if (result.exitCode !== 0 && !onlyExpectedReports(result.events)) {
     failures += 1;
     annotate(
       "error",

@@ -87,3 +87,35 @@ export const publishedEvents = new Set([
   "record_update_job_error",
   "record_update_job_unknown_error",
 ]);
+
+/**
+ * What Dependabot calls an error but is an ordinary answer. The updater exits with a failure after any of these.
+ *
+ * `notice` means there is nothing to do; `warning` means no update can fix the alert, so a later run would say the same.
+ */
+const expectedReports: Partial<Record<string, "notice" | "warning">> = {
+  pull_request_exists_for_latest_version: "notice",
+  pull_request_exists_for_security_update: "notice",
+  security_update_not_needed: "notice",
+  all_versions_ignored: "notice",
+  security_update_not_possible: "warning",
+  security_update_not_found: "warning",
+  security_update_dependency_not_found: "warning",
+};
+
+/** How serious a reported error is. Anything not known to be ordinary is an error. */
+export function reportLevel(errorType: string): "notice" | "warning" | "error" {
+  return expectedReports[errorType] ?? "error";
+}
+
+/** Whether ordinary reports explain why the updater exited with a failure. */
+export function onlyExpectedReports(events: readonly EventLine[]): boolean {
+  const reports = events.filter((event) => event.type.startsWith("record_update_job_"));
+  return (
+    reports.length > 0 &&
+    reports.every((event) => {
+      const report = errorSchema.safeParse(event.data);
+      return report.success && reportLevel(report.data["error-type"]) !== "error";
+    })
+  );
+}
