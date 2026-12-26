@@ -71,6 +71,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup
       - name: Build the proxy
         if: matrix.image == 'proxy'
         run: |
@@ -122,12 +123,12 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ matrix.image }}
           subject-digest: ${{ steps.publish.outputs.digest }}
           push-to-registry: true
+      # A pull request publishes nothing, so there this checks the last published image, which still tests the check.
       - name: Check that anyone can pull and verify the image
-        if: env.PUBLISH == 'true'
-        run: node tools/check-published.ts "$REGISTRY/$IMAGE@$DIGEST"
+        run: node tools/check-published.ts "$REGISTRY/$IMAGE$REFERENCE"
         env:
           IMAGE: ${{ matrix.image }}
-          DIGEST: ${{ steps.publish.outputs.digest }}
+          REFERENCE: ${{ env.PUBLISH == 'true' && format('@{0}', steps.publish.outputs.digest) || ':latest' }}
           GH_TOKEN: ${{ github.token }}
 
   updater:
