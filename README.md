@@ -107,6 +107,8 @@ The jobs need different things, because only `update` runs package code:
 | `update`             | `runs-on`         | Linux on x64 or arm64, with Docker, the GitHub CLI, `jq` and `curl`                 | Its own throwaway virtual machine, with its network limits set outside that machine   |
 | `plan` and `publish` | `control-runs-on` | Any runner with Git and Bash that can reach GitHub, nodejs.org and the npm registry | A clean runner for each job. A container or a pod is enough, and Docker is not needed |
 
+Every job installs Node.js, which needs the `libatomic` library. GitHub's own `actions-runner` image does not have it, so add it to yours: on Debian and Ubuntu the package is `libatomic1`.
+
 Dependabot starts containers and changes network rules, so an `update` job can get past limits set on the machine or pod it runs in. That is why it needs a whole machine of its own.
 
 **Never run `publish` on a machine that an `update` job, or any job from a pull request, has used.** It holds the App's private key, and code left behind by the other job could read it. Both inputs may name the same runners only if each job gets a new machine that is destroyed afterwards. GitHub's hosted runners already work this way.
