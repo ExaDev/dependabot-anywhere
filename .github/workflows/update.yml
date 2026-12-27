@@ -12,6 +12,10 @@ on:
         description: Runner for the update job, as a label or a JSON array of labels
         type: string
         default: ubuntu-latest
+      control-runs-on:
+        description: Runner for the plan and publish jobs, as a label or a JSON array of labels. It must never be a machine that an update job has used
+        type: string
+        default: ubuntu-latest
       environment:
         description: Environment that holds the App's private key
         type: string
@@ -45,7 +49,7 @@ permissions: {}
 jobs:
   plan:
     name: Plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.control-runs-on, '[') && fromJSON(inputs.control-runs-on) || inputs.control-runs-on }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -126,7 +130,7 @@ jobs:
     needs: [plan, update]
     # A failed update must not hold back the others, so this waits for them all but does not need them all.
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.entries != '[]' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.control-runs-on, '[') && fromJSON(inputs.control-runs-on) || inputs.control-runs-on }}
     timeout-minutes: 30
     environment: ${{ inputs.environment }}
     concurrency:

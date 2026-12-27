@@ -48,6 +48,7 @@ jobs:
 | ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `client-id`        |                             | Client ID of the GitHub App that opens the pull requests. Required.                                                       |
 | `runs-on`          | `ubuntu-latest`             | Runner for the job that runs Dependabot: a label, or a JSON array of labels. It needs Docker and the GitHub CLI.          |
+| `control-runs-on`  | `ubuntu-latest`             | Runner for the `plan` and `publish` jobs, in the same form. See [self-hosted runners](#self-hosted-runners).              |
 | `environment`      |                             | Environment that holds the App's private key.                                                                             |
 | `branch-prefix`    | `dependabot-anywhere`       | First part of every branch name. It also marks which pull requests a run looks after, so two callers need different ones. |
 | `security-updates` | `true`                      | Whether to fix the repository's open Dependabot alerts.                                                                   |
@@ -91,13 +92,24 @@ The `update` job hands over a list of proposed changes, and `publish` treats it 
 
 On arm64, both images are resolved to a digest, and the run stops unless GitHub's [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations) shows that this repository's image workflow built exactly that content on `main`. On x64, the Dependabot CLI makes the same kind of check on upstream's own images.
 
-**On a self-hosted runner, give each `update` job its own throwaway virtual machine, with its network limits set outside that machine.** Dependabot starts containers and changes network rules, so a job can get past limits set on the machine or pod it runs in. GitHub's hosted runners already work this way.
-
 On a public repository, anyone can read the run's log, which names the vulnerable dependencies it is updating.
 
 The jobs of one run share their artifacts. Package code runs inside Dependabot's container and cannot reach them, but code that broke out of the container onto the runner could forge another entry's list of changes. `publish` would still hold it to what that entry may change.
 
 Do not call the workflow from a `pull_request` or `pull_request_target` trigger.
+
+### Self-hosted runners
+
+The jobs need different things, because only `update` runs package code:
+
+| Job                  | Input             | Needs                                                                               | Isolation                                                                             |
+| -------------------- | ----------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `update`             | `runs-on`         | Linux on x64 or arm64, with Docker, the GitHub CLI, `jq` and `curl`                 | Its own throwaway virtual machine, with its network limits set outside that machine   |
+| `plan` and `publish` | `control-runs-on` | Any runner with Git and Bash that can reach GitHub, nodejs.org and the npm registry | A clean runner for each job. A container or a pod is enough, and Docker is not needed |
+
+Dependabot starts containers and changes network rules, so an `update` job can get past limits set on the machine or pod it runs in. That is why it needs a whole machine of its own.
+
+**Never run `publish` on a machine that an `update` job, or any job from a pull request, has used.** It holds the App's private key, and code left behind by the other job could read it. Both inputs may name the same runners only if each job gets a new machine that is destroyed afterwards. GitHub's hosted runners already work this way.
 
 ## Images
 
