@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FileResults, OtherPullRequest } from "./duplicates.ts";
 import { GitHub, GitHubError } from "./github.ts";
 import type { OpenPullRequest } from "./job.ts";
 import { readMarker } from "./marker.ts";
@@ -21,6 +22,10 @@ export interface Forge {
   defaultBranch(): Promise<string>;
   /** Open pull requests from this repository, raised by the App under the given branch prefix. */
   managedPullRequests(prefix: string): Promise<ManagedPullRequest[]>;
+  /** Open pull requests from this repository that the App did not raise. */
+  otherPullRequests(): Promise<OtherPullRequest[]>;
+  /** What a pull request does to each file. */
+  results(pullRequest: number): Promise<FileResults>;
   /** Whether a person closed a pull request from this branch without merging it. */
   declined(branch: string): Promise<boolean>;
   /** Whether anyone but the App has committed to the pull request. */
@@ -93,6 +98,23 @@ export function selectManaged(
   });
 }
 
+/**
+ * Picks out the pull requests that could already hold an update. One from a fork is left out, because anybody could open it to hold an update back and change it afterwards.
+ */
+export function selectOthers(
+  pullRequests: readonly PullRequest[],
+  repository: string,
+  login: string,
+): OtherPullRequest[] {
+  return pullRequests.flatMap((pr) =>
+    pr.user !== null &&
+    pr.user.login !== login &&
+    pr.head.repo?.full_name.toLowerCase() === repository.toLowerCase()
+      ? [{ number: pr.number, base: pr.base.ref, author: pr.user.login }]
+      : [],
+  );
+}
+
 const encodePath = (branch: string): string => branch.split("/").map(encodeURIComponent).join("/");
 
 export class GitHubForge implements Forge {
@@ -113,6 +135,24 @@ export class GitHubForge implements Forge {
   async managedPullRequests(prefix: string): Promise<ManagedPullRequest[]> {
     const open = await this.#github.list(pullRequestSchema, "/pulls?state=open&per_page=100");
     return selectManaged(open, this.#github.repository, prefix, (login) => login === this.#login);
+  }
+
+  async otherPullRequests(): Promise<OtherPullRequest[]> {
+    const open = await this.#github.list(pullRequestSchema, "/pulls?state=open&per_page=100");
+    return selectOthers(open, this.#github.repository, this.#login);
+  }
+
+  async results(pullRequest: number): Promise<FileResults> {
+    const files = await this.#github.list(
+      z.object({ filename: z.string(), status: z.string(), sha: z.string().nullable() }),
+      `/pulls/${pullRequest}/files?per_page=100`,
+    );
+    return new Map(
+      files.map((file) => [
+        file.filename,
+        file.status === "removed" ? "deleted" : (file.sha ?? `unknown in #${pullRequest}`),
+      ]),
+    );
   }
 
   async declined(branch: string): Promise<boolean> {

@@ -36,6 +36,10 @@ on:
         description: Whether version updates wait for the day dependabot.yml gives them. By default they do in a scheduled run and not otherwise
         type: string
         default: ""
+      duplicates:
+        description: When another open pull request makes exactly the same change, skip leaves it and opens nothing. replace closes it if GitHub's own Dependabot opened it
+        type: string
+        default: skip
       job-timeout:
         description: Longest time one Dependabot job may take, as a Go duration
         type: string
@@ -171,5 +175,6 @@ jobs:
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           EVENTS_DIRECTORY: ${{ runner.temp }}/events
+          DUPLICATES: ${{ inputs.duplicates }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
