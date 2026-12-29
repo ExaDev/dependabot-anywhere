@@ -20,6 +20,10 @@ on:
         description: Environment that holds the App's private key
         type: string
         default: ""
+      config-file:
+        description: Path of the configuration on the default branch, when it is not .github/dependabot.yml
+        type: string
+        default: ""
       branch-prefix:
         description: First part of every branch name. Two callers in one repository need different prefixes
         type: string
@@ -73,6 +77,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BRANCH_PREFIX: ${{ inputs.branch-prefix }}
+          CONFIG_FILE: ${{ inputs.config-file }}
           SECURITY_UPDATES: ${{ inputs.security-updates }}
           FOLLOW_SCHEDULE: ${{ inputs.follow-schedule || github.event_name == 'schedule' }}
 

@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { annotate, env, setOutput } from "../actions.ts";
 import { alertSchema, vulnerableDependencies, type Alert } from "../alerts.ts";
-import { parseConfig, type Config } from "../config.ts";
+import { loadConfig, type Config } from "../config.ts";
 import { pullRequestSchema, selectManaged, type ManagedPullRequest } from "../forge.ts";
 import { GitHub, GitHubError } from "../github.ts";
 import { buildPlan, encodePlan, type PullRequestState } from "../plan.ts";
@@ -30,25 +30,28 @@ const repository = await github.request(
   "",
 );
 
-async function readConfig(): Promise<Config> {
-  for (const name of ["dependabot.yml", "dependabot.yaml"]) {
-    try {
-      const file = await github.request(
-        fileSchema,
-        "GET",
-        `/contents/.github/${name}?ref=${encodeURIComponent(repository.default_branch)}`,
-      );
-      const { config, warnings } = parseConfig(
-        Buffer.from(file.content, "base64").toString("utf8"),
-      );
-      for (const warning of warnings) annotate("warning", warning);
-      return config;
-    } catch (error) {
-      if (!(error instanceof GitHubError) || error.status !== 404) throw error;
-    }
+async function readFile(path: string): Promise<string | undefined> {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  const ref = encodeURIComponent(repository.default_branch);
+  try {
+    const file = await github.request(fileSchema, "GET", `/contents/${encoded}?ref=${ref}`);
+    return Buffer.from(file.content, "base64").toString("utf8");
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 404) return undefined;
+    throw error;
   }
-  annotate("notice", "There is no .github/dependabot.yml, so only security updates run");
-  return { version: 2, registries: {}, updates: [] };
+}
+
+async function readConfig(): Promise<Config> {
+  // An input that the caller leaves out arrives as an empty string.
+  const named = process.env.CONFIG_FILE === "" ? undefined : process.env.CONFIG_FILE;
+  const loaded = await loadConfig(readFile, named);
+  if (loaded === undefined) {
+    annotate("notice", "There is no .github/dependabot.yml, so only security updates run");
+    return { version: 2, registries: {}, updates: [] };
+  }
+  for (const warning of loaded.warnings) annotate("warning", warning);
+  return loaded.config;
 }
 
 async function readAlerts(): Promise<Alert[]> {

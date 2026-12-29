@@ -78,7 +78,7 @@ function ignoreConditions(update: UpdateConfig | undefined): object[] {
   return (update?.ignore ?? []).flatMap((rule) => {
     const base = {
       "dependency-name": rule["dependency-name"],
-      source: ".github/dependabot.yml",
+      source: "the configuration",
     };
     const byType =
       rule["update-types"] === undefined ? [] : [{ ...base, "update-types": rule["update-types"] }];
