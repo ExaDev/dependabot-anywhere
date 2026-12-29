@@ -157,7 +157,9 @@ export function buildPlan(input: PlanInput): { plan: Plan; notices: string[] } {
     const index = findUpdate([ecosystem.name], pr.base, pr.marker.directories);
     const update = input.config.updates[index];
     if (update === undefined && !pr.marker.security) {
-      notices.push(`#${pr.number} is left as it is: dependabot.yml no longer covers it`);
+      notices.push(
+        `#${pr.number} is left as it is: no entry in the configuration covers it any more`,
+      );
       continue;
     }
     if (update?.["rebase-strategy"] === "disabled") continue;
@@ -241,7 +243,7 @@ function registriesFor(
   const names = update.registries === "*" ? Object.keys(config.registries) : update.registries;
   return names.map((name) => {
     const registry = config.registries[name];
-    if (registry === undefined) throw new Error(`dependabot.yml has no registry named ${name}`);
+    if (registry === undefined) throw new Error(`The configuration has no registry named ${name}`);
     return registry;
   });
 }

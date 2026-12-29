@@ -132,14 +132,17 @@ const rawSchema = z.object({
  *
  * Returns the options it does not act on as warnings, and throws on an invalid file or on an option that cannot be left out safely.
  */
-export function parseConfig(text: string): { config: Config; warnings: string[] } {
+export function parseConfig(
+  text: string,
+  path = ".github/dependabot.yml",
+): { config: Config; warnings: string[] } {
   const document: unknown = parse(text, { merge: true });
   unsupportedSchema.parse(document);
   const known = new Set(Object.keys(updateSchema.shape));
   const warnings = rawSchema.parse(document).updates.flatMap((update, index) =>
     Object.keys(update)
       .filter((key) => !known.has(key))
-      .map((key) => `updates[${index}].${key} in dependabot.yml has no effect here`),
+      .map((key) => `updates[${index}].${key} in ${path} has no effect here`),
   );
   return { config: configSchema.parse(document), warnings };
 }
@@ -154,4 +157,23 @@ export function normaliseDirectory(directory: string): string {
     .split("/")
     .filter((part) => part !== "" && part !== ".")
     .join("/")}`;
+}
+
+const defaultFiles = [".github/dependabot.yml", ".github/dependabot.yaml"];
+
+/**
+ * Finds and parses a repository's configuration.
+ *
+ * `read` returns a file's text, or undefined when there is no such file. Returns undefined when the repository has no configuration, but throws when `file` names one that is missing, because its version updates would otherwise stop without a word.
+ */
+export async function loadConfig(
+  read: (path: string) => Promise<string | undefined>,
+  file: string | undefined,
+): Promise<{ config: Config; warnings: string[] } | undefined> {
+  for (const path of file === undefined ? defaultFiles : [file]) {
+    const text = await read(path);
+    if (text !== undefined) return parseConfig(text, path);
+  }
+  if (file !== undefined) throw new Error(`There is no ${file} on the default branch`);
+  return undefined;
 }

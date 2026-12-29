@@ -40,7 +40,9 @@ jobs:
       DEPENDABOT_ANYWHERE_PRIVATE_KEY: ${{ secrets.DEPENDABOT_ANYWHERE_PRIVATE_KEY }}
 ```
 
-`v1` moves with each release; pin a commit instead if you want to choose when to move. GitHub's own Dependabot reads the same `dependabot.yml`, so it will propose the same updates beside these unless you [turn it off](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates).
+`v1` moves with each release; pin a commit instead if you want to choose when to move.
+
+GitHub's own Dependabot reads `.github/dependabot.yml` too, and would propose the same updates beside these. To keep it out, move the file to a name it does not look for, such as `.github/dependabot-anywhere.yml`, and give that name in `config-file`. Then turn off Dependabot security updates in the repository's settings, but leave Dependabot alerts on, because this workflow reads them.
 
 ### Inputs
 
@@ -50,6 +52,7 @@ jobs:
 | `runs-on`          | `ubuntu-latest`             | Runner for the job that runs Dependabot: a label, or a JSON array of labels. It needs Docker and the GitHub CLI.          |
 | `control-runs-on`  | `ubuntu-latest`             | Runner for the `plan` and `publish` jobs, in the same form. See [self-hosted runners](#self-hosted-runners).              |
 | `environment`      |                             | Environment that holds the App's private key.                                                                             |
+| `config-file`      | `.github/dependabot.yml`    | Path of the configuration on the default branch. The format is always that of `dependabot.yml`.                           |
 | `branch-prefix`    | `dependabot-anywhere`       | First part of every branch name. It also marks which pull requests a run looks after, so two callers need different ones. |
 | `security-updates` | `true`                      | Whether to fix the repository's open Dependabot alerts.                                                                   |
 | `follow-schedule`  | only when run on a schedule | Whether version updates wait for the day `dependabot.yml` gives them. Set `true` or `false` to choose.                    |

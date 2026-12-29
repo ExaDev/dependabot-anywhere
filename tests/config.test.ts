@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseConfig, type Schedule } from "../src/config.ts";
+import { loadConfig, parseConfig, type Schedule } from "../src/config.ts";
 import { registryCredentials } from "../src/credentials.ts";
 import { buildJob } from "../src/job.ts";
 import { isDue } from "../src/schedule.ts";
@@ -74,7 +74,7 @@ it("refuses manifest code once a registry is configured, unless told otherwise",
 
 it("warns about options it does not act on, and refuses multi-ecosystem groups", () => {
   expect(parse("    reviewers: [octocat]\n").warnings).toEqual([
-    "updates[0].reviewers in dependabot.yml has no effect here",
+    "updates[0].reviewers in .github/dependabot.yml has no effect here",
   ]);
   expect(() => parseConfig("version: 2\nmulti-ecosystem-groups: {infra: {}}\nupdates: []")).toThrow(
     "multi-ecosystem-groups is not supported",
@@ -130,4 +130,30 @@ it("keeps registry secrets out of the job file", () => {
   expect(() =>
     registryCredentials([{ type: "npm-registry", token: "${{secrets.X}}" }], {}),
   ).toThrow("X was not passed in");
+});
+
+const reading = (files: Record<string, string>) => (path: string) => Promise.resolve(files[path]);
+const configured = (ecosystem: string) =>
+  `version: 2\nupdates: [{package-ecosystem: ${ecosystem}, directory: /, schedule: {interval: daily}}]`;
+
+it("reads the configuration a caller names, and not dependabot.yml", async () => {
+  const read = reading({
+    ".github/dependabot.yml": configured("npm"),
+    ".github/other.yml": configured("pip"),
+  });
+  const ecosystem = async (file?: string) =>
+    (await loadConfig(read, file))?.config.updates[0]?.["package-ecosystem"];
+  expect(await ecosystem()).toBe("npm");
+  expect(await ecosystem(".github/other.yml")).toBe("pip");
+});
+
+it("finds dependabot.yaml, and needs no configuration at all", async () => {
+  const yaml = reading({ ".github/dependabot.yaml": configured("npm") });
+  expect(await loadConfig(yaml, undefined)).toBeDefined();
+  expect(await loadConfig(reading({}), undefined)).toBeUndefined();
+});
+
+it("refuses a named configuration that is missing", async () => {
+  const read = reading({ ".github/dependabot.yml": configured("npm") });
+  await expect(loadConfig(read, ".github/typo.yml")).rejects.toThrow(".github/typo.yml");
 });
