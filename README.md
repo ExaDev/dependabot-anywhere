@@ -139,6 +139,8 @@ You need Node.js 26 and pnpm. `pnpm check` runs the type checker, the linter, th
 - `tools/` builds, checks and publishes the images.
 - `smoke/` says which real update each image has to complete.
 
+This repository [updates its own dependencies](.github/workflows/dependencies.yml) with the released workflow, on an arm64 runner.
+
 A daily workflow opens a pull request when Dependabot releases a new version. Its checks build every image from that version, and fail if a patch no longer applies or if Dependabot has added an ecosystem.
 
 Each change to `main` is released automatically, but only once every image that it needs is published. Until then `v1` stays on the version before.

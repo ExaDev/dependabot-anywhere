@@ -1,0 +1,41 @@
+# This repository's own dependency updates, read by .github/workflows/dependencies.yml. It is not named dependabot.yml, because GitHub's Dependabot would read that and propose every update a second time.
+version: 2
+updates:
+  - package-ecosystem: npm
+    # The projects in smoke/ are outdated on purpose.
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # The three runtime dependencies reach callers, so updating one makes a release. The rest does not.
+    commit-message:
+      prefix: fix
+      prefix-development: chore
+      include: scope
+    groups:
+      development:
+        dependency-type: development
+    ignore:
+      # typescript-eslint's peer dependency sets the newest TypeScript that it can parse.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+      # The types follow the Node.js version in .github/actions/setup/action.yml.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    # "/" covers the workflows but not the composite actions.
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # Callers run the actions that update.yml pins, so updating them makes a release.
+    commit-message:
+      prefix: fix
+      include: scope
+    # One pull request, because each that touches images.yml builds every image.
+    groups:
+      actions:
+        patterns: ["*"]
