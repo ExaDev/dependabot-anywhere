@@ -6,3 +6,6 @@ paths:
       - 'property "workflow_(repository|sha)" is not defined in object type'
       # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions
       - 'unknown permission scope "vulnerability-alerts"'
+  .github/workflows/dependencies.yml:
+    ignore:
+      - 'unknown permission scope "vulnerability-alerts"'

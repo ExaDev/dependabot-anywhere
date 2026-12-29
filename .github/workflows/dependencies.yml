@@ -1,0 +1,28 @@
+name: Dependencies
+
+# Updates this repository with its own released workflow, the way any other repository would call it.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      vulnerability-alerts: read
+    uses: ExaDev/dependabot-anywhere/.github/workflows/update.yml@v1
+    with:
+      client-id: Iv23lidXDl0btrmYJ4U7
+      config-file: .github/dependabot-anywhere.yml
+      # GitHub's own Dependabot stays on for security updates as a backup, so its duplicates are closed.
+      duplicates: replace
+      environment: dependabot-anywhere
+      # An arm64 runner uses the images that this repository builds.
+      runs-on: ubuntu-24.04-arm
+    secrets:
+      DEPENDABOT_ANYWHERE_PRIVATE_KEY: ${{ secrets.DEPENDABOT_ANYWHERE_PRIVATE_KEY }}
