@@ -1,4 +1,12 @@
 import { branchName } from "./branch.ts";
+import {
+  mayReplace,
+  resultsOf,
+  sameResults,
+  type DuplicatePolicy,
+  type FileResults,
+  type OtherPullRequest,
+} from "./duplicates.ts";
 import type { EventLine, UpdatedDependency } from "./events.ts";
 import type { Forge, ManagedPullRequest } from "./forge.ts";
 import { stripMarkers, writeMarker, type Marker } from "./marker.ts";
@@ -46,9 +54,10 @@ export async function publish(
   plan: Plan,
   eventsFor: (entry: PlanEntry, job: PlannedJob) => Promise<EventLine[]>,
   forge: Forge,
+  duplicates: DuplicatePolicy = "skip",
 ): Promise<Outcome> {
   const outcome: Outcome = { log: [], warnings: [], errors: [] };
-  const publisher = new Publisher(plan, forge, await forge.defaultBranch(), outcome);
+  const publisher = new Publisher(plan, forge, await forge.defaultBranch(), outcome, duplicates);
   await publisher.load();
   for (const entry of plan.entries) {
     for (const job of entry.jobs) {
@@ -64,6 +73,12 @@ export async function publish(
       }
     }
   }
+  try {
+    await publisher.settleDuplicates();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    outcome.errors.push(`Looking for duplicate pull requests failed: ${reason}`);
+  }
   return outcome;
 }
 
@@ -72,13 +87,23 @@ class Publisher {
   readonly #forge: Forge;
   readonly #defaultBranch: string;
   readonly #outcome: Outcome;
+  readonly #duplicates: DuplicatePolicy;
   #open: ManagedPullRequest[] = [];
+  #others: OtherPullRequest[] | undefined;
+  readonly #results = new Map<number, FileResults>();
 
-  constructor(plan: Plan, forge: Forge, defaultBranch: string, outcome: Outcome) {
+  constructor(
+    plan: Plan,
+    forge: Forge,
+    defaultBranch: string,
+    outcome: Outcome,
+    duplicates: DuplicatePolicy,
+  ) {
     this.#plan = plan;
     this.#forge = forge;
     this.#defaultBranch = defaultBranch;
     this.#outcome = outcome;
+    this.#duplicates = duplicates;
   }
 
   async load(): Promise<void> {
@@ -154,6 +179,11 @@ class Publisher {
       await this.#update(entry, same, change, marker);
       return;
     }
+    const other = await this.#sameChange(entry.targetBranch, resultsOf(change.files));
+    if (other !== undefined && !mayReplace(this.#duplicates, other)) {
+      this.#outcome.log.push(`${branch} is not opened: #${other.number} makes the same change`);
+      return;
+    }
     if (await this.#forge.declined(branch)) {
       this.#outcome.log.push(`${branch} is not proposed again: someone closed it`);
       return;
@@ -221,6 +251,36 @@ class Publisher {
     await this.#forge.edit(pr.number, { title: titleOf(change), body: bodyOf(change, marker) });
     pr.headSha = commit.sha;
     this.#outcome.log.push(`Updated #${pr.number}: ${titleOf(change)}`);
+  }
+
+  /**
+   * Leaves one pull request where this workflow and somebody else propose the same change. Theirs may have been opened after ours, so this looks at every pull request of ours and not only at new ones.
+   */
+  async settleDuplicates(): Promise<void> {
+    for (const pr of [...this.#open]) {
+      const other = await this.#sameChange(pr.base, await this.#forge.results(pr.number));
+      if (other === undefined) continue;
+      if (mayReplace(this.#duplicates, other)) {
+        await this.#forge.comment(other.number, `Duplicate of #${pr.number}.`);
+        await this.#forge.close(other.number);
+        this.#others = this.#others?.filter((candidate) => candidate !== other);
+        this.#outcome.log.push(`Closed #${other.number}: #${pr.number} makes the same change`);
+      } else {
+        await this.#close(pr, `Duplicate of #${other.number}.`);
+      }
+    }
+  }
+
+  /** Finds somebody else's open pull request that leaves the same files with the same contents. */
+  async #sameChange(base: string, results: FileResults): Promise<OtherPullRequest | undefined> {
+    this.#others ??= await this.#forge.otherPullRequests();
+    for (const other of this.#others) {
+      if (other.base !== base) continue;
+      const theirs = this.#results.get(other.number) ?? (await this.#forge.results(other.number));
+      this.#results.set(other.number, theirs);
+      if (sameResults(theirs, results)) return other;
+    }
+    return undefined;
   }
 
   async #close(pr: ManagedPullRequest, reason: string): Promise<void> {

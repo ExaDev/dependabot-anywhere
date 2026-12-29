@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { z } from "zod";
 import { annotate, env, summarise } from "../actions.ts";
 import { parseEventLines } from "../events.ts";
 import { GitHubForge } from "../forge.ts";
@@ -26,6 +27,7 @@ const { log, warnings, errors } = await publish(
     return parseEventLines(await readFile(file, "utf8"));
   },
   forge,
+  z.enum(["skip", "replace"], "duplicates must be skip or replace").parse(env("DUPLICATES")),
 );
 
 for (const line of log) {

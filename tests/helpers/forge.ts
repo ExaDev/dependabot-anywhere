@@ -1,3 +1,4 @@
+import { resultsOf, type FileResults, type OtherPullRequest } from "../../src/duplicates.ts";
 import type { Forge, ManagedPullRequest, NewPullRequest } from "../../src/forge.ts";
 import { readMarker } from "../../src/marker.ts";
 import type { FileChange } from "../../src/validate.ts";
@@ -15,6 +16,9 @@ interface StoredPullRequest extends NewPullRequest {
 export class MemoryForge implements Forge {
   readonly pullRequests: StoredPullRequest[] = [];
   readonly branches = new Map<string, string>();
+  /** Pull requests that somebody else raised. */
+  others: (OtherPullRequest & { files: FileChange[]; comments: string[] })[] = [];
+  readonly #files = new Map<string, FileChange[]>();
   readonly #commits = new Map<string, { tree: string; parents: string[] }>();
   #count = 0;
 
@@ -31,6 +35,17 @@ export class MemoryForge implements Forge {
         return [{ number: pr.number, headRef: pr.head, headSha, base: pr.base, marker }];
       }),
     );
+  }
+
+  otherPullRequests(): Promise<OtherPullRequest[]> {
+    return Promise.resolve([...this.others]);
+  }
+
+  results(number: number): Promise<FileResults> {
+    const other = this.others.find((pr) => pr.number === number);
+    if (other !== undefined) return Promise.resolve(resultsOf(other.files));
+    const head = this.branches.get(this.find(number).head) ?? "";
+    return Promise.resolve(resultsOf(this.#files.get(head) ?? []));
   }
 
   declined(branch: string): Promise<boolean> {
@@ -50,6 +65,7 @@ export class MemoryForge implements Forge {
     const sha = `commit-${this.#count}`;
     const tree = JSON.stringify([parent, files]);
     this.#commits.set(sha, { tree, parents: [parent] });
+    this.#files.set(sha, files);
     return Promise.resolve({ sha, tree });
   }
 
@@ -90,12 +106,16 @@ export class MemoryForge implements Forge {
   }
 
   comment(number: number, body: string): Promise<void> {
-    this.find(number).comments.push(body);
+    (this.others.find((pr) => pr.number === number) ?? this.find(number)).comments.push(body);
     return Promise.resolve();
   }
 
   close(number: number): Promise<void> {
-    Object.assign(this.find(number), { state: "closed", closedBy: "app" });
+    if (this.others.some((pr) => pr.number === number)) {
+      this.others = this.others.filter((pr) => pr.number !== number);
+    } else {
+      Object.assign(this.find(number), { state: "closed", closedBy: "app" });
+    }
     return Promise.resolve();
   }
 

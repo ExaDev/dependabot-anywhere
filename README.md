@@ -42,7 +42,9 @@ jobs:
 
 `v1` moves with each release; pin a commit instead if you want to choose when to move.
 
-GitHub's own Dependabot reads `.github/dependabot.yml` too, and would propose the same updates beside these. To keep it out, move the file to a name it does not look for, such as `.github/dependabot-anywhere.yml`, and give that name in `config-file`. Then turn off Dependabot security updates in the repository's settings, but leave Dependabot alerts on, because this workflow reads them.
+GitHub's own Dependabot reads `.github/dependabot.yml` too. When it, or anyone else with a branch in the repository, already has a pull request open that makes exactly the same change, this workflow leaves that one alone and opens none. Set `duplicates` to `replace` to keep this workflow's pull request instead and close the one from GitHub's Dependabot.
+
+Two pull requests count as the same only if they leave the same files with the same contents, so one that groups updates differently still appears beside these. To stop GitHub's Dependabot proposing version updates at all, move the configuration to a name it does not look for, such as `.github/dependabot-anywhere.yml`, and give that name in `config-file`. Its security updates have their own switch in the repository's settings.
 
 ### Inputs
 
@@ -56,6 +58,7 @@ GitHub's own Dependabot reads `.github/dependabot.yml` too, and would propose th
 | `branch-prefix`    | `dependabot-anywhere`       | First part of every branch name. It also marks which pull requests a run looks after, so two callers need different ones. |
 | `security-updates` | `true`                      | Whether to fix the repository's open Dependabot alerts.                                                                   |
 | `follow-schedule`  | only when run on a schedule | Whether version updates wait for the day `dependabot.yml` gives them. Set `true` or `false` to choose.                    |
+| `duplicates`       | `skip`                      | What to do when another open pull request makes exactly the same change: `skip` or `replace`, described above.            |
 | `job-timeout`      | `45m`                       | Longest time one Dependabot job may take.                                                                                 |
 
 If `dependabot.yml` names private registries, pass their secrets as a JSON object in the `registry-secrets` secret, under the names the file uses:
