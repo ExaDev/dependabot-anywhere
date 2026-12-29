@@ -131,3 +131,5 @@ for (const entry of plan.entries) {
 if (plan.entries.length === 0) console.log("Nothing to update");
 setOutput("plan", encodePlan(plan));
 setOutput("entries", JSON.stringify(plan.entries.map((entry) => entry.id)));
+// Somebody else can propose the same change on a day with nothing to update, so open pull requests still need looking at.
+setOutput("review", String(managed.length > 0));

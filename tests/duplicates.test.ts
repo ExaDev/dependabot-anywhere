@@ -82,6 +82,17 @@ describe("somebody else's pull request with the same change", () => {
     expect(forge.openNumbers).toEqual([2]);
   });
 
+  it("is noticed on a day with nothing to update", async () => {
+    await run();
+    forge.others = [other("dependabot[bot]")];
+    await publish(
+      { repository: "octo/repo", prefix: "dependabot-anywhere", entries: [] },
+      () => Promise.reject(new Error("there are no jobs")),
+      forge,
+    );
+    expect(forge.openNumbers).toEqual([]);
+  });
+
   it("gives way to ours under replace when GitHub's Dependabot opened it", async () => {
     const native = other("dependabot[bot]");
     forge.others = [native];
